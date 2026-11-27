@@ -22,12 +22,7 @@ use LogicException;
 use Override;
 use Traversable;
 
-/**
- * A websocket whose inbound frames the test pushes one at a time, so a multi-step
- * relay exchange (publish, OK, AUTH challenge, OK) can be driven deterministically.
- *
- * @implements IteratorAggregate<int, WebsocketMessage>
- */
+/** @implements IteratorAggregate<int, WebsocketMessage> */
 final class ScriptedWebsocketConnection implements WebsocketConnection, IteratorAggregate
 {
     /** @var list<string> */

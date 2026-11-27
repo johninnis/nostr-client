@@ -103,9 +103,8 @@ final class AmphpRelayConnectionReconnectTest extends TestCase
     public function testNoReconnectIsScheduledWhenAutoReconnectIsDisabled(): void
     {
         $relayUrl = $this->relayUrl();
-        $first = new ScriptedWebsocketConnection();
-        // Only the initial socket is scripted: any reconnect attempt would call connect() again.
-        $connector = new ProgrammableWebsocketConnector([$first]);
+        $onlyScriptedSocket = new ScriptedWebsocketConnection();
+        $connector = new ProgrammableWebsocketConnector([$onlyScriptedSocket]);
         $connection = $this->connection($connector);
         $listener = new RecordingReconnectionListener();
         $connection->setReconnectionListener($listener);
@@ -116,7 +115,7 @@ final class AmphpRelayConnectionReconnectTest extends TestCase
             reconnectMaxDelayMs: 1000,
         ));
         delay(0.01);
-        $first->endStream();
+        $onlyScriptedSocket->endStream();
 
         delay(0.2);
 

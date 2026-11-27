@@ -2,24 +2,6 @@
 
 declare(strict_types=1);
 
-/*
- * Soak + hostile-relay harness.
- *
- * Drives the full client facade against relays that stream adversarial frames
- * (malformed JSON, wrong-typed arrays, unknown message types, oversized payloads,
- * auth challenges, keep-alive pings, floods) and drop mid-session, under sustained
- * randomised operation churn with auto-reconnect.
- *
- * Invariants checked:
- *   - nothing escapes a client operation: an unreachable or dropped relay is a
- *     returned outcome, so any throwable is a defect and fails the run;
- *   - the process completes every iteration (no hang, no fatal);
- *   - live connections never exceed the relay count (no session leak);
- *   - resident memory does not trend upward across the run (no unbounded retention).
- *
- * Usage: php tools/soak-harness.php [iterations] [relays] [seed]
- */
-
 require __DIR__.'/../vendor/autoload.php';
 
 use Innis\Nostr\Client\Application\Port\AuthChallengeHandlerInterface;
@@ -56,10 +38,6 @@ mt_srand($seed);
 $signer = Secp256k1Signer::create();
 $keyPair = KeyPair::generate($signer);
 
-/**
- * A relay-supplied frame, drawn adversarially. A valid subscription id is threaded in
- * so some frames legitimately match a live subscription and exercise the delivery path.
- */
 $hostileFrame = static function (string $subscriptionId) use ($keyPair): string {
     $eventId = str_pad(dechex(mt_rand()), 64, '0', STR_PAD_LEFT);
     $pubkey = $keyPair->getPublicKey()->toHex();
@@ -70,7 +48,7 @@ $hostileFrame = static function (string $subscriptionId) use ($keyPair): string 
         1_700_000_000 + mt_rand(0, 100000),
     );
 
-    $menu = [
+    $wellFormed = [
         sprintf('["EVENT","%s",%s]', $subscriptionId, $validEvent),
         sprintf('["OK","%s",true,""]', $eventId),
         sprintf('["OK","%s",false,"blocked: policy"]', $eventId),
@@ -81,7 +59,8 @@ $hostileFrame = static function (string $subscriptionId) use ($keyPair): string 
         '["NOTICE","ping"]',
         '["AUTH","challenge-'.mt_rand().'"]',
         '["COUNT","'.$subscriptionId.'",{"count":3}]',
-        // Malformed / adversarial:
+    ];
+    $malformed = [
         '{',
         '',
         'not json at all',
@@ -98,17 +77,13 @@ $hostileFrame = static function (string $subscriptionId) use ($keyPair): string 
         sprintf('["NOTICE","%s"]', str_repeat('x', 300000)),
         '["EVENT","'.$subscriptionId.'",{"kind":"not-an-int","pubkey":"'.$pubkey.'"}]',
     ];
+    $menu = [...$wellFormed, ...$malformed];
 
     return $menu[mt_rand(0, count($menu) - 1)];
 };
 
-/**
- * Each connect() yields a fresh relay socket that streams a bounded burst of hostile
- * frames and, with some probability, drops the connection. A new socket is produced on
- * every reconnect, so churn drives an unbounded number of short-lived hostile relays.
- */
 $currentSubscriptionId = 'sub-soak';
-$connector = new SuppliedWebsocketConnector(static function () use (&$hostileFrame, &$currentSubscriptionId): ScriptedWebsocketConnection {
+$aFreshHostileRelayPerConnect = new SuppliedWebsocketConnector(static function () use (&$hostileFrame, &$currentSubscriptionId): ScriptedWebsocketConnection {
     $socket = new ScriptedWebsocketConnection();
     $burst = mt_rand(0, 40);
     $shouldDrop = 1 === mt_rand(0, 3);
@@ -118,7 +93,7 @@ $connector = new SuppliedWebsocketConnector(static function () use (&$hostileFra
             try {
                 $socket->pushInbound($hostileFrame($currentSubscriptionId));
             } catch (Throwable) {
-                return; // stream closed by the client
+                return;
             }
 
             if (0 === mt_rand(0, 5)) {
@@ -138,7 +113,7 @@ $connector = new SuppliedWebsocketConnector(static function () use (&$hostileFra
 });
 
 $client = new MultiRelayNostrClient(
-    new AmphpRelayConnection(new ConnectionFactory($connector)),
+    new AmphpRelayConnection(new ConnectionFactory($aFreshHostileRelayPerConnect)),
 );
 
 $client->setAuthHandler(new class($keyPair, $signer) implements AuthChallengeHandlerInterface {
@@ -151,8 +126,8 @@ $client->setAuthHandler(new class($keyPair, $signer) implements AuthChallengeHan
     #[Override]
     public function handleAuthChallenge(RelayChallenge $relayChallenge): ?Event
     {
-        // Half the time decline, to exercise both the retry-flush and the no-signed-event paths.
-        if (0 === mt_rand(0, 1)) {
+        $declinesHalfTheTime = 0 === mt_rand(0, 1);
+        if ($declinesHalfTheTime) {
             return null;
         }
 
@@ -285,8 +260,6 @@ gc_collect_cycles();
 $leftConnected = count($client->getConnectedRelays());
 $elapsedMs = (int) ((hrtime(true) - $started) / 1_000_000);
 
-// Leak signal: compare the median of the last quarter of samples against the first
-// quarter taken after warmup. A steadily-retaining run trends upward; a healthy one is flat.
 $median = static function (array $values): int {
     sort($values);
     $count = count($values);

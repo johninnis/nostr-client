@@ -23,12 +23,7 @@ use LogicException;
 use Override;
 use Traversable;
 
-/**
- * A websocket whose stream stays open but whose every send fails as the transport
- * would when the socket has broken mid-write, so the send-failure path can be driven.
- *
- * @implements IteratorAggregate<int, WebsocketMessage>
- */
+/** @implements IteratorAggregate<int, WebsocketMessage> */
 final class SendFailingWebsocketConnection implements WebsocketConnection, IteratorAggregate
 {
     /** @var DeferredFuture<null> */

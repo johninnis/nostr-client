@@ -364,6 +364,10 @@ composer check-rector
 composer check-path-lengths
 ```
 
+`composer test` ends with the soak harness, `tools/soak-harness.php`, which `composer soak` runs alone. It drives the full client, with auto-reconnect, against relays that send malformed and hostile frames among valid ones and drop mid-session, and each reconnect meets a fresh hostile relay. A run fails when anything escapes a client operation (an unreachable or dropped relay is a returned outcome, ADR-0015), when it does not finish every iteration, when more connections are live than there are relays, or when the median memory of the last quarter of the run exceeds that of the first, after warm-up, by more than 16 MiB. Run it as `php tools/soak-harness.php [iterations] [relays] [seed]`; the seed it prints reproduces a run.
+
+`ConnectionFuzzTest` drives the connection handler itself through random interleavings of every operation against sockets that succeed, fail every send, or drop, and fails on any throwable; its seed reproduces a failure ([ADR-0022](docs/adr/0022-the-connection-handler-is-fuzzed-directly-and-the-client-is-soaked.md)).
+
 ---
 
 ## Licence

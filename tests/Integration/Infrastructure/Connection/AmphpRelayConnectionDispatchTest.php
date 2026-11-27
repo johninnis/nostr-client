@@ -42,10 +42,8 @@ final class AmphpRelayConnectionDispatchTest extends TestCase
             #[Override]
             public function handleEvent(Event $event, SubscriptionId $subscriptionId): void
             {
-                // Earlier frames sleep longer: under any concurrent dispatch a later, shorter-sleeping
-                // frame overtakes and is recorded first. A single ordered fiber preserves receipt order.
-                $delays = [0.05, 0.03, 0.01];
-                $sleep = $delays[$this->call] ?? 0.0;
+                $earlierFramesSleepLonger = [0.05, 0.03, 0.01];
+                $sleep = $earlierFramesSleepLonger[$this->call] ?? 0.0;
                 ++$this->call;
                 delay($sleep);
                 $this->received[] = (string) $event->getContent();
@@ -124,14 +122,12 @@ final class AmphpRelayConnectionDispatchTest extends TestCase
         self::assertNotNull($subscriptionId);
         $connection->subscribe(SubscriptionRequest::for($relayUrl, $this->kindOneFilter(), $subscriptionId), $handler);
 
-        // The first frame wedges the single dispatch fiber on the gate; the rest pile up behind it.
-        // Once the connection fails the reader stops consuming, so the flood runs off the test fiber
-        // to avoid a blocked push.
-        async(function () use ($ws): void {
+        $floodOffTheTestFiber = async(function () use ($ws): void {
             for ($seq = 1; $seq <= 1100; ++$seq) {
                 $ws->pushInbound($this->eventFrame('sub-flood', $seq));
             }
-        })->ignore();
+        });
+        $floodOffTheTestFiber->ignore();
 
         delay(0.5);
 

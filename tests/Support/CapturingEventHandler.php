@@ -12,10 +12,6 @@ use Innis\Nostr\Core\Domain\ValueObject\Protocol\RelayUrl;
 use Innis\Nostr\Core\Domain\ValueObject\Protocol\SubscriptionId;
 use Override;
 
-/**
- * Captures the first event delivered to a subscription and lets the test await it
- * under a timeout, so a round-trip can be asserted without polling.
- */
 final class CapturingEventHandler implements EventHandlerInterface
 {
     /** @var DeferredFuture<Event> */

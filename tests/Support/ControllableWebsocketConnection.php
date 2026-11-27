@@ -22,12 +22,7 @@ use LogicException;
 use Override;
 use Traversable;
 
-/**
- * A websocket whose inbound stream stays open until the test ends it, modelling a
- * live connection whose message-handler loop keeps running until the remote closes.
- *
- * @implements IteratorAggregate<int, WebsocketMessage>
- */
+/** @implements IteratorAggregate<int, WebsocketMessage> */
 final class ControllableWebsocketConnection implements WebsocketConnection, IteratorAggregate
 {
     /** @var list<string> */

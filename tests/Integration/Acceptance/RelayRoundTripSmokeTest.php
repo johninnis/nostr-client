@@ -33,12 +33,6 @@ use Innis\Nostr\Relay\Infrastructure\Server\RelayServerFactory;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
-/**
- * End-to-end smoke test: stand up a real innis/nostr-relay on loopback, then drive it
- * with the real client over a real WebSocket — publish a signed event and read it back
- * through a subscription. This is the one test that proves the client talks to an actual
- * relay, not a scripted socket double.
- */
 final class RelayRoundTripSmokeTest extends TestCase
 {
     private const float ROUND_TRIP_TIMEOUT_SECONDS = 5.0;

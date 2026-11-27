@@ -24,15 +24,7 @@ use PHPUnit\Framework\TestCase;
 
 use function Amp\delay;
 
-/**
- * Drives the connection handler through randomised interleavings of every operation
- * against sockets that succeed, sockets that fail every send, and sockets dropped
- * mid-session. The connection state machine is where the concurrency invariants live,
- * so it is fuzzed directly rather than behind the guarding facade. The invariant: nothing
- * escapes an operation: an unreachable or dropped relay is a returned outcome, so any
- * throwable (an illegal state transition, an unhandled fault) fails the run, and the
- * seed reproduces it.
- */
+// Deliberate: the connection handler is fuzzed directly, not through the client — see ADR-0022
 final class ConnectionFuzzTest extends TestCase
 {
     private const int OPERATIONS_PER_RUN = 120;

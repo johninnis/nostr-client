@@ -12,10 +12,6 @@ use LogicException;
 use Override;
 use Throwable;
 
-/**
- * Hands out a scripted result per connect() call: a connection to succeed, or a
- * throwable to fail, so a reconnect loop can be driven through failures to success.
- */
 final class ProgrammableWebsocketConnector implements WebsocketConnector
 {
     /** @var list<WebsocketConnection|Throwable> */
